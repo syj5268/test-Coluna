@@ -88,9 +88,14 @@ function TreeSearch.children(sp::PrinterSearchSpace, current, env)
     children =  TreeSearch.children(sp.inner, current.inner, env)
     # We print node information in the file after the node has been evaluated.
     print_node_in_tree_search_file!(sp.file_printer, current, sp, env)
-    return map(children) do child
+    printed_children = map(children) do child
         return PrintedNode(sp.current_tree_order_id += 1, current.tree_order_id, child)
     end
+    open_nodes = sp.inner.nb_untreated_nodes + length(printed_children)
+    for child in printed_children
+        print_generated_node(sp.log_printer, sp, child, env, open_nodes)
+    end
+    return printed_children
 end
 
 function TreeSearch.stop(sp::PrinterSearchSpace, untreated_nodes) 
@@ -270,6 +275,77 @@ print_log(::DevNullLogPrinter, _, _, _, _) = nothing
 struct DefaultLogPrinter <: AbstractLogPrinter end
 
 new_log_printer(::Type{DefaultLogPrinter}) = DefaultLogPrinter()
+
+############################################################################################
+# Stdout JSON printer
+# Emits BB_NODE_OPEN:{...} when a node is generated or starts evaluation (log printer)
+# Emits BB_NODE_CLOSE:{...} AFTER node evaluation (file printer)
+############################################################################################
+
+struct StdoutJsonLogPrinter <: AbstractLogPrinter end
+
+new_log_printer(::Type{StdoutJsonLogPrinter}) = StdoutJsonLogPrinter()
+
+function print_log(
+    ::StdoutJsonLogPrinter, sp::PrinterSearchSpace, node::PrintedNode, env, nb_untreated_nodes
+)
+    is_root   = iszero(getdepth(node.inner))
+    local_db  = getvalue(node.inner.ip_dual_bound)
+    global_pb = getvalue(get_global_primal_bound(sp.inner.inc_primal_manager))
+    branch    = TreeSearch.get_branch_description(node.inner)
+
+    parent_str = is_root ? "null" : string(node.parent_tree_order_id)
+    ldb_str    = isinf(local_db)  ? "null" : string(round(local_db;  digits = 6))
+    pb_str     = isinf(global_pb) ? "null" : string(round(global_pb; digits = 6))
+    branch_str = isempty(branch)  ? "null" : string("\"", replace(branch, "\\" => "\\\\", "\"" => "\\\""), "\"")
+    t          = round(elapsed_optim_time(env); digits = 3)
+
+    println(
+        "BB_NODE_OPEN:{\"node_id\":$(node.tree_order_id),\"parent_id\":$(parent_str)" *
+        ",\"depth\":$(getdepth(node.inner)),\"local_db\":$(ldb_str),\"global_pb\":$(pb_str)" *
+        ",\"branch\":$(branch_str),\"open_nodes\":$(nb_untreated_nodes),\"time\":$(t)}"
+    )
+    flush(stdout)
+    return
+end
+
+print_generated_node(::AbstractLogPrinter, _, _, _, _) = nothing
+print_generated_node(p::StdoutJsonLogPrinter, sp, node, env, nb_untreated_nodes) =
+    print_log(p, sp, node, env, nb_untreated_nodes)
+
+struct StdoutJsonFilePrinter <: AbstractFilePrinter end
+
+new_file_printer(::Type{StdoutJsonFilePrinter}, _) = StdoutJsonFilePrinter()
+filename(::StdoutJsonFilePrinter) = nothing
+init_tree_search_file!(::StdoutJsonFilePrinter) = nothing
+close_tree_search_file!(::StdoutJsonFilePrinter) = nothing
+
+function print_node_in_tree_search_file!(
+    ::StdoutJsonFilePrinter, node::PrintedNode, sp::PrinterSearchSpace, env
+)
+    is_root    = iszero(getdepth(node.inner))
+    local_db   = getvalue(node.inner.ip_dual_bound)
+    global_db  = getvalue(get_ip_dual_bound(sp.inner.optstate))
+    global_pb  = getvalue(get_global_primal_bound(sp.inner.inc_primal_manager))
+    pruned     = ip_gap_closed(node.inner.conquer_output)
+    infeasible = getterminationstatus(node.inner.conquer_output) == INFEASIBLE
+
+    parent_str = is_root ? "null" : string(node.parent_tree_order_id)
+    ldb_str    = isinf(local_db)  ? "null" : string(round(local_db;  digits = 6))
+    gdb_str    = isinf(global_db) ? "null" : string(round(global_db; digits = 6))
+    pb_str     = isinf(global_pb) ? "null" : string(round(global_pb; digits = 6))
+    t          = round(elapsed_optim_time(env); digits = 3)
+
+    println(
+        "BB_NODE_CLOSE:{\"node_id\":$(node.tree_order_id),\"parent_id\":$(parent_str)" *
+        ",\"depth\":$(getdepth(node.inner)),\"local_db\":$(ldb_str),\"global_db\":$(gdb_str)" *
+        ",\"global_pb\":$(pb_str),\"pruned\":$(pruned),\"infeasible\":$(infeasible),\"time\":$(t)}"
+    )
+    flush(stdout)
+    return
+end
+
+############################################################################################
 
 function print_log(
     ::DefaultLogPrinter, sp::PrinterSearchSpace, node::PrintedNode, env, nb_untreated_nodes

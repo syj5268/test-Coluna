@@ -159,6 +159,11 @@ function TreeSearch.stop(space::BaBSearchSpace, untreated_nodes)
 end
 
 function TreeSearch.search_space_type(alg::TreeSearchAlgorithm)
+    # stdout_json has highest priority: emit BB_NODE_OPEN/CLOSE events to stdout
+    if alg.stdout_json
+        return PrinterSearchSpace{BaBSearchSpace, StdoutJsonLogPrinter, StdoutJsonFilePrinter}
+    end
+
     # Only one file printer at the time. JSON file printer has priority.
     active_file_printer = !iszero(length(alg.branchingtreefile)) || !iszero(length(alg.jsonfile))
     file_printer_type = if !iszero(length(alg.jsonfile))

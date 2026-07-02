@@ -57,10 +57,11 @@ Parameters :
 
 
 function BranchCutAndPriceAlgorithm(;
-        run_presolve::Bool = false, 
+        run_presolve::Bool = false,
         maxnumnodes::Int = 100000,
         branchingtreefile::String = "",
         jsonfile::String = "",
+        stdout_json::Bool = false,
         opt_atol::Float64 = Coluna.DEF_OPTIMALITY_ATOL,
         opt_rtol::Float64 = Coluna.DEF_OPTIMALITY_RTOL,
         restmastipheur_timelimit::Int = 600,
@@ -156,13 +157,14 @@ function BranchCutAndPriceAlgorithm(;
     end
 
     return TreeSearchAlgorithm(
-        presolvealg = run_presolve ? PresolveAlgorithm() : nothing, 
+        presolvealg = run_presolve ? PresolveAlgorithm() : nothing,
         conqueralg = conquer,
         dividealg = branching,
         maxnumnodes = maxnumnodes,
         branchingtreefile = branchingtreefile,
         jsonfile = jsonfile,
-        opt_atol = opt_atol;
+        stdout_json = stdout_json,
+        opt_atol = opt_atol,
         opt_rtol = opt_rtol
     )
 end    

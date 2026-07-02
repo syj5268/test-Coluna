@@ -53,6 +53,7 @@ struct TreeSearchAlgorithm <: AbstractOptimizationAlgorithm
     branchingtreefile::String
     jsonfile::String
     print_node_info::Bool
+    stdout_json::Bool
     TreeSearchAlgorithm(;
         presolvealg = nothing,
         conqueralg = ColCutGenConquer(),
@@ -65,8 +66,9 @@ struct TreeSearchAlgorithm <: AbstractOptimizationAlgorithm
         opt_rtol = AlgoAPI.default_opt_rtol(),
         branchingtreefile = "",
         jsonfile = "",
-        print_node_info = true
-    ) = new(presolvealg, conqueralg, dividealg, explorestrategy, maxnumnodes, opennodeslimit, timelimit, opt_atol, opt_rtol, branchingtreefile, jsonfile, print_node_info)
+        print_node_info = true,
+        stdout_json = false
+    ) = new(presolvealg, conqueralg, dividealg, explorestrategy, maxnumnodes, opennodeslimit, timelimit, opt_atol, opt_rtol, branchingtreefile, jsonfile, print_node_info, stdout_json)
 end
 
 # TreeSearchAlgorithm is a manager algorithm (manages storing and restoring storage units)
